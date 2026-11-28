@@ -194,8 +194,7 @@ fi
 # 3. 生成变量、自签证书与密钥对
 echo "生成安全 UUID、自签证书及密钥对..."
 uuid=$(cat /proc/sys/kernel/random/uuid)
-h3_path="${uuid}-xu" 
-argo_path="${uuid}-argo"
+h3_path="${uuid}-xu"
 ym_vl_re="addons.mozilla.org"
 
 # H3 自签证书
@@ -208,7 +207,17 @@ private_key_x=$(echo "$key_pair" | awk -F':' '/PrivateKey/ {print $2}' | xargs)
 public_key_x=$(echo "$key_pair" | awk -F':' '/Password/ {print $2}' | xargs)
 short_id_x=$(date +%s%N | sha256sum | cut -c 1-8)
 
-# 4. 构建多 Inbound 配置 (TCP-Reality-Vision + H3-XHTTP + Argo-XHTTP)
+# VLESS Encryption 密钥对（仅 Argo 需要；取 xray vlessenc 输出的第一组 X25519 对，与 nodejs-argo 的派生格式一致）
+vless_enc_decryption=""
+vless_enc_encryption=""
+if [ "$enable_argo" = true ]; then
+    vlessenc_out=$("${work_dir}/xray" vlessenc 2>/dev/null)
+    vless_enc_decryption=$(echo "$vlessenc_out" | awk -F'"' '/"decryption"/ {print $4; exit}')
+    vless_enc_encryption=$(echo "$vlessenc_out" | awk -F'"' '/"encryption"/ {print $4; exit}')
+    [ -z "$vless_enc_decryption" ] && yellow "警告：xray vlessenc 未生成密钥，Argo VLESS-Enc 节点将跳过。"
+fi
+
+# 4. 构建多 Inbound 配置 (TCP-Reality-Vision + H3-XHTTP + Argo 6 协议：WS / HTTPUpgrade / Trojan-WS / XHTTP-H2 / XHTTP-H3 / VLESS-Enc-WS)
 
 inbounds_arr=()
 
@@ -264,10 +273,78 @@ if [ -n "$h3_port" ]; then
 fi
 
 if [ "$enable_argo" = true ]; then
+    # Argo 入口：TCP fallback，按路径分流到 3002-3007 的内网入站（与 nodejs-argo 的 8001 分流结构一致，cloudflared 只需指向 127.0.0.1:$argo_port）
     inbounds_arr+=( "{
-      \"tag\": \"xhttp-argo\",
+      \"tag\": \"argo-fallback\",
       \"listen\": \"127.0.0.1\",
       \"port\": $argo_port,
+      \"protocol\": \"vless\",
+      \"settings\": {
+        \"clients\": [{\"id\": \"$uuid\", \"flow\": \"xtls-rprx-vision\"}],
+        \"decryption\": \"none\",
+        \"fallbacks\": [
+          {\"dest\": 3006},
+          {\"path\": \"/vless-argo\", \"dest\": 3002},
+          {\"path\": \"/vless-httpupgrade-argo\", \"dest\": 3003},
+          {\"path\": \"/trojan-argo\", \"dest\": 3004},
+          {\"path\": \"/vless-xhttp-argo\", \"dest\": 3006},
+          {\"path\": \"/vless-enc-argo\", \"dest\": 3007}
+        ]
+      },
+      \"streamSettings\": {\"network\": \"tcp\", \"security\": \"none\"},
+      \"sniffing\": {\"enabled\": true, \"destOverride\": [\"http\", \"tls\", \"quic\"], \"metadataOnly\": false}
+    }" )
+    inbounds_arr+=( "{
+      \"tag\": \"argo-vless-ws\",
+      \"listen\": \"127.0.0.1\",
+      \"port\": 3002,
+      \"protocol\": \"vless\",
+      \"settings\": {
+        \"clients\": [{\"id\": \"$uuid\"}],
+        \"decryption\": \"none\"
+      },
+      \"streamSettings\": {
+        \"network\": \"ws\",
+        \"security\": \"none\",
+        \"wsSettings\": {\"path\": \"/vless-argo\"}
+      },
+      \"sniffing\": {\"enabled\": true, \"destOverride\": [\"http\", \"tls\", \"quic\"], \"metadataOnly\": false}
+    }" )
+    inbounds_arr+=( "{
+      \"tag\": \"argo-vless-httpupgrade\",
+      \"listen\": \"127.0.0.1\",
+      \"port\": 3003,
+      \"protocol\": \"vless\",
+      \"settings\": {
+        \"clients\": [{\"id\": \"$uuid\"}],
+        \"decryption\": \"none\"
+      },
+      \"streamSettings\": {
+        \"network\": \"httpupgrade\",
+        \"security\": \"none\",
+        \"httpupgradeSettings\": {\"path\": \"/vless-httpupgrade-argo\"}
+      },
+      \"sniffing\": {\"enabled\": true, \"destOverride\": [\"http\", \"tls\", \"quic\"], \"metadataOnly\": false}
+    }" )
+    inbounds_arr+=( "{
+      \"tag\": \"argo-trojan-ws\",
+      \"listen\": \"127.0.0.1\",
+      \"port\": 3004,
+      \"protocol\": \"trojan\",
+      \"settings\": {
+        \"clients\": [{\"password\": \"$uuid\"}]
+      },
+      \"streamSettings\": {
+        \"network\": \"ws\",
+        \"security\": \"none\",
+        \"wsSettings\": {\"path\": \"/trojan-argo\"}
+      },
+      \"sniffing\": {\"enabled\": true, \"destOverride\": [\"http\", \"tls\", \"quic\"], \"metadataOnly\": false}
+    }" )
+    inbounds_arr+=( "{
+      \"tag\": \"argo-vless-xhttp\",
+      \"listen\": \"127.0.0.1\",
+      \"port\": 3006,
       \"protocol\": \"vless\",
       \"settings\": {
         \"clients\": [{\"id\": \"$uuid\"}],
@@ -277,12 +354,30 @@ if [ "$enable_argo" = true ]; then
         \"network\": \"xhttp\",
         \"security\": \"none\",
         \"xhttpSettings\": {
-          \"path\": \"/$argo_path\",
+          \"path\": \"/vless-xhttp-argo\",
           \"mode\": \"auto\"
         }
       },
       \"sniffing\": {\"enabled\": true, \"destOverride\": [\"http\", \"tls\", \"quic\"], \"metadataOnly\": false}
     }" )
+    if [ -n "$vless_enc_decryption" ]; then
+    inbounds_arr+=( "{
+      \"tag\": \"argo-vless-enc-ws\",
+      \"listen\": \"127.0.0.1\",
+      \"port\": 3007,
+      \"protocol\": \"vless\",
+      \"settings\": {
+        \"clients\": [{\"id\": \"$uuid\"}],
+        \"decryption\": \"$vless_enc_decryption\"
+      },
+      \"streamSettings\": {
+        \"network\": \"ws\",
+        \"security\": \"none\",
+        \"wsSettings\": {\"path\": \"/vless-enc-argo\"}
+      },
+      \"sniffing\": {\"enabled\": true, \"destOverride\": [\"http\", \"tls\", \"quic\"], \"metadataOnly\": false}
+    }" )
+    fi
 fi
 
 inbounds_json=$(IFS=,; echo "${inbounds_arr[*]}")
@@ -423,8 +518,12 @@ cfport="443"
 [ -n "$reality_port" ] && echo "vless://${uuid}@${server_ip}:${reality_port}?encryption=none&security=reality&sni=${ym_vl_re}&fp=chrome&pbk=${public_key_x}&sid=${short_id_x}&type=tcp&flow=xtls-rprx-vision#${isp}%20Reality Vision%20${ESS}" >> "${work_dir}/url.txt"
 [ -n "$h3_port" ] && echo "vless://${uuid}@${server_ip}:${h3_port}?encryption=none&security=tls&sni=bing.com&alpn=h3&fp=chrome&type=xhttp&mode=auto&path=/${h3_path}&allowInsecure=1#${isp}%20H3-XHTTP%20${ESS}" >> "${work_dir}/url.txt"
 if [ "$enable_argo" = true ]; then
-    echo "vless://${uuid}@${cfip_h2}:${cfport}?encryption=none&security=tls&alpn=h2&sni=${argo_domain}&fp=chrome&type=xhttp&mode=auto&host=${argo_domain}&path=/${argo_path}#${isp}%20H2-Argo XHTTP%20${ESS}" >> "${work_dir}/url.txt"
-    echo "vless://${uuid}@${cfip_h3}:${cfport}?encryption=none&security=tls&alpn=h3&sni=${argo_domain}&fp=chrome&type=xhttp&mode=auto&host=${argo_domain}&path=/${argo_path}#${isp}%20H3-Argo XHTTP%20${ESS}" >> "${work_dir}/url.txt"
+    echo "vless://${uuid}@${cfip_h2}:${cfport}?encryption=none&security=tls&sni=${argo_domain}&fp=chrome&type=ws&host=${argo_domain}&path=%2Fvless-argo%3Fed%3D256#${isp}%20Argo%20VLESS-WS%20${ESS}" >> "${work_dir}/url.txt"
+    echo "vless://${uuid}@${cfip_h2}:${cfport}?encryption=none&security=tls&sni=${argo_domain}&fp=chrome&type=httpupgrade&host=${argo_domain}&path=%2Fvless-httpupgrade-argo#${isp}%20Argo%20VLESS-HTTPUpgrade%20${ESS}" >> "${work_dir}/url.txt"
+    echo "trojan://${uuid}@${cfip_h2}:${cfport}?security=tls&sni=${argo_domain}&fp=chrome&type=ws&host=${argo_domain}&path=%2Ftrojan-argo%3Fed%3D256#${isp}%20Argo%20Trojan-WS%20${ESS}" >> "${work_dir}/url.txt"
+    echo "vless://${uuid}@${cfip_h2}:${cfport}?encryption=none&security=tls&alpn=h2&sni=${argo_domain}&fp=chrome&type=xhttp&mode=auto&host=${argo_domain}&path=%2Fvless-xhttp-argo#${isp}%20H2-Argo XHTTP%20${ESS}" >> "${work_dir}/url.txt"
+    echo "vless://${uuid}@${cfip_h3}:${cfport}?encryption=none&security=tls&alpn=h3&sni=${argo_domain}&fp=chrome&type=xhttp&mode=auto&host=${argo_domain}&path=%2Fvless-xhttp-argo#${isp}%20H3-Argo XHTTP%20${ESS}" >> "${work_dir}/url.txt"
+    [ -n "$vless_enc_encryption" ] && echo "vless://${uuid}@${cfip_h2}:${cfport}?encryption=${vless_enc_encryption}&security=tls&sni=${argo_domain}&fp=chrome&type=ws&host=${argo_domain}&path=%2Fvless-enc-argo%3Fed%3D256#${isp}%20Argo%20VLESS-Enc%20${ESS}" >> "${work_dir}/url.txt"
 fi
 
 base64_str=$(cat "${work_dir}/url.txt" | base64 | tr -d '\n' | tr -d '\r')
@@ -438,4 +537,4 @@ green "=========================================================================
 
 
 echo " 一键卸载 (如需移除，请执行以下指令)："
-yellow " bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/uninstall.sh)"
+yellow " bash <(curl -Ls https://raw.githubusercontent.com/yuyu58533-hue/Xray-go/main/uninstall.sh)"

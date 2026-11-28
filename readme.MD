@@ -1,5 +1,5 @@
 <div style="display: flex; align-items: center; gap: 24px; margin: 30px 0 20px 0;">
-  <img src="https://github.com/eishare/X-Shield/blob/main/logo.png" alt="Xray-go Logo" width="100" style="display: block; border-radius: 14px; flex-shrink: 0; border: none;">
+  <img src="https://github.com/yuyu58533-hue/Xray-go/blob/main/logo.png" alt="Xray-go Logo" width="100" style="display: block; border-radius: 14px; flex-shrink: 0; border: none;">
   <div style="font-size: 34px; font-weight: 900; line-height: 1.25; color: #24292e;">
   </div>
 </div>
@@ -25,6 +25,7 @@
 
 *   **⚡ XHTTP H3 直连**：上下行流量分离，使用 HTTP/3 标准UDP传输，实现极低延迟与高并发吞吐。速度对标TUIC协议，但不易被运营商QoS。
 *   **☁️ Argo 双模UDP隧道**：隧道protocol选择quic，客户端设置H3，让Argo隧道全段跑UDP！服务器 IP 隐藏、Cloudflare CDN 加速及零端口暴露。
+*   **🧩 Argo 六协议**：固定隧道下一次部署出 6 条 Argo 节点——VLESS-WS、VLESS-HTTPUpgrade、Trojan-WS、VLESS-XHTTP-H2、VLESS-XHTTP-H3、VLESS-Enc-WS（`xray vlessenc` 现场生成密钥），共用同一个 UUID，入口走 8001 端口的 TCP fallback 按路径分流。
 *   **🔒 VLESS-TCP-REALITY Vision**：（最新封443端口提醒，建议备选或放弃！）“曾经” 是经典的抗封锁协议，完美伪装 TLS 流量，Vision流控，免疫主动探测。
 *   **✅ IPv6支持**：已添加 Cloudflare 备选安全代理下载，完美支持IPv6机型。
 
@@ -36,6 +37,7 @@
 | :--- | :--- | :--- |
 | **XHTTP + H3 (QUIC)** | ✅HTTP/3 标准 UDP 传输，不易被QoS | 主力高速直连协议 |
 | **XHTTP + Argo 双模UDP隧道** | ✅Argo隧道变身UDP协议！隐藏真实 IP，内网穿透，支持优选域名/ip | IP 被墙或极限封锁网络环境 |
+| **Argo 六协议（固定隧道）** | ✅VLESS-WS / HTTPUpgrade / Trojan-WS / XHTTP-H2 / XHTTP-H3 / VLESS-Enc 一次全出 | 客户端按需选协议，VLESS-Enc 抗量子加密 |
 | **VLESS + TCP + REALITY Vision** | ✅无域名要求 | 晚高峰易受TCP拥塞影响，建议备选 |
 
 ---
@@ -69,7 +71,7 @@ apk update && apk add curl bash
 使用 SSH 登录服务器，以 `root` 权限运行以下指令 **（如需设置变量，建议先复制到记事本中再修改）**：
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/xray-go.sh) reality"n" h3"y" argo protocol"http2" port"8001" domain"" token""
+bash <(curl -Ls https://raw.githubusercontent.com/yuyu58533-hue/Xray-go/main/xray-go.sh) reality"n" h3"y" argo protocol"http2" port"8001" domain"" token""
  ```
 <br>
 
@@ -102,7 +104,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/xray-go.s
 部署方案未达预期？请使用以下指令卸载：
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/uninstall.sh)
+bash <(curl -Ls https://raw.githubusercontent.com/yuyu58533-hue/Xray-go/main/uninstall.sh)
 ```
 
 ---
@@ -122,4 +124,4 @@ bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/uninstall
 
 ### 📈 Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=eishare/Xray-go&type=Date)](https://star-history.com/#eishare/Xray-go&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=yuyu58533-hue/Xray-go&type=Date)](https://star-history.com/#yuyu58533-hue/Xray-go&Date)
