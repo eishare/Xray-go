@@ -3,7 +3,8 @@ set -Eeuo pipefail
 
 export LANG=C.UTF-8
 WORK_DIR=/etc/xray
-GITHUB_PROXY=("https://ess.ieshare.workers.dev/")
+GITHUB_PROXY=() # Optional trusted mirrors only; official downloads by default.
+umask 077
 
 color() { printf '\033[%sm%s\033[0m\n' "$1" "$2"; }
 green() { color '1;32' "$1"; }
@@ -24,7 +25,7 @@ EOF
 # Download an asset from GitHub, with an optional configured mirror fallback.
 download_file() {
     local output_path=$1 official_url=$2 proxy proxy_url
-    local validate_file() {
+    validate_file() {
         [ -s "$1" ] || return 1
         if [[ "$1" == *.zip ]]; then
             unzip -tq "$1" >/dev/null 2>&1
@@ -52,7 +53,7 @@ ARG_REALITY=""
 ARG_ARGO_PROTOCOL="quic"
 ARG_ARGO_PORT="8001"
 ARG_ARGO_DOMAIN=""
-ARG_ARGO_TOKEN=""
+ARG_ARGO_TOKEN=${TUNNEL_TOKEN:-}
 for arg in "$@"; do
     clean_arg=${arg//\"/}
     clean_arg=${clean_arg//\'/}
@@ -80,10 +81,11 @@ parse_port() {
         [nN]) printf '';;
         [yY]) shuf -i 10000-60000 -n 1;;
         '') printf ''; ;;
-        *[!0-9]*) printf ''; ;;
-        *) if (( $1 >= 1 && $1 <= 65535 )); then printf '%s' "$1"; else printf ''; fi;;
+        *[!0-9]*) die "Invalid listener port: $1"; ;;
+        *) if [[ ${#1} -le 5 ]] && (( 10#$1 >= 1 && 10#$1 <= 65535 )); then printf '%s' "$((10#$1))"; else die "Invalid listener port: $1"; fi;;
     esac
 }
+# shuf is provided by Alpine BusyBox; full coreutils is installed below.
 h3_port=$(parse_port "$ARG_H3")
 reality_port=$(parse_port "$ARG_REALITY")
 argo_port=${ARG_ARGO_PORT:-8001}
@@ -91,11 +93,17 @@ argo_protocol=${ARG_ARGO_PROTOCOL:-quic}
 argo_domain=${ARG_ARGO_DOMAIN}
 argo_token=${ARG_ARGO_TOKEN}
 
-if [[ ! "$argo_port" =~ ^[0-9]+$ ]] || (( argo_port < 1 || argo_port > 65535 )); then
+if [[ ! "$argo_port" =~ ^[0-9]{1,5}$ ]] || (( 10#$argo_port < 1 || 10#$argo_port > 65535 )); then
     die "Invalid Argo local port: ${argo_port}"
 fi
 if [[ "$argo_protocol" != quic && "$argo_protocol" != http2 && "$argo_protocol" != auto ]]; then
     die "Argo protocol must be quic, http2, or auto (got: ${argo_protocol})"
+fi
+argo_port=$((10#$argo_port))
+[[ -z "$argo_domain" || "$argo_domain" =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ ]] || die "Invalid tunnel hostname."
+[[ -z "$argo_token" || "$argo_token" =~ ^[a-zA-Z0-9_+/=-]+$ ]] || die "Invalid token: whitespace and shell characters are not allowed."
+if [[ -n "$argo_domain" && -z "$argo_token" || -z "$argo_domain" && -n "$argo_token" ]]; then
+    die "Argo requires both domain and token."
 fi
 enable_argo=false
 if [[ -n "$argo_domain" && -n "$argo_token" ]]; then enable_argo=true; fi
@@ -105,15 +113,6 @@ if [[ -z "$h3_port" && -z "$reality_port" && "$enable_argo" == false ]]; then
     exit 0
 fi
 [[ $EUID -eq 0 ]] || die "Please run this script as root."
-
-# Detect the init system before installing anything. Alpine 3.24.x uses OpenRC by default.
-if [[ $(ps -p 1 -o comm= 2>/dev/null | tr -d ' ') == systemd ]] && command -v systemctl >/dev/null 2>&1; then
-    INIT_SYSTEM=systemd
-elif command -v rc-service >/dev/null 2>&1 && [ -x /sbin/openrc-run ]; then
-    INIT_SYSTEM=openrc
-else
-    die "Unsupported init system: expected systemd or OpenRC."
-fi
 
 # Install runtime tools. Include certificates and OpenRC utilities on Alpine.
 if command -v apk >/dev/null 2>&1; then
@@ -130,6 +129,16 @@ else
 fi
 for cmd in curl unzip openssl shuf; do command -v "$cmd" >/dev/null 2>&1 || die "Required command missing: $cmd"; done
 
+# BusyBox ps may not support -p; do not rely on it to detect PID 1.
+if [[ $(cat /proc/1/comm 2>/dev/null || true) == systemd ]] && command -v systemctl >/dev/null 2>&1; then
+    INIT_SYSTEM=systemd
+elif command -v rc-service >/dev/null 2>&1 && [ -x /sbin/openrc-run ]; then
+    INIT_SYSTEM=openrc
+    [[ -d /run/openrc ]] || die "OpenRC is installed but not running. Boot with OpenRC first (containers need a proper init)."
+else
+    die "Unsupported init system: expected running systemd or OpenRC."
+fi
+
 # Stop old services cleanly before replacing the binaries/configuration.
 if [[ "$INIT_SYSTEM" == systemd ]]; then
     systemctl stop xray cloudflared >/dev/null 2>&1 || true
@@ -139,6 +148,15 @@ else
 fi
 pkill -x cloudflared >/dev/null 2>&1 || true
 mkdir -p "$WORK_DIR"
+chmod 0700 "$WORK_DIR"
+if [[ -f "$WORK_DIR/config.json" ]]; then
+    backup_dir="${WORK_DIR}/backup-$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$backup_dir"
+    for existing in config.json url.txt private.key cert.pem; do
+        [[ ! -f "$WORK_DIR/$existing" ]] || cp -p "$WORK_DIR/$existing" "$backup_dir/"
+    done
+    yellow "Previous configuration saved in $backup_dir (new UUID/links will be generated)."
+fi
 
 case "$(uname -m)" in
     x86_64|amd64) XRAY_ARCH=64; CF_ARCH=amd64;;
@@ -162,8 +180,8 @@ reality_sni=addons.mozilla.org
 openssl ecparam -genkey -name prime256v1 -out "$WORK_DIR/private.key"
 openssl req -new -x509 -days 3650 -key "$WORK_DIR/private.key" -out "$WORK_DIR/cert.pem" -subj "/CN=bing.com"
 key_pair=$("$WORK_DIR/xray" x25519)
-private_key=$(awk -F: '/PrivateKey/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2); print $2}' <<<"$key_pair")
-public_key=$(awk -F: '/Password/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2); print $2}' <<<"$key_pair")
+private_key=$(awk -F: '/Private[[:space:]]*Key/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2); print $2}' <<<"$key_pair")
+public_key=$(awk -F: '/Password|Public[[:space:]]*Key/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2); print $2}' <<<"$key_pair")
 [[ -n "$private_key" && -n "$public_key" ]] || die "Failed to create Xray Reality keys."
 short_id=$(date +%s%N | sha256sum | cut -c1-8)
 
@@ -223,12 +241,16 @@ else
 description="Xray Service"
 command="/etc/xray/xray"
 command_args="run -config /etc/xray/config.json"
-command_background="yes"
+supervisor="supervise-daemon"
+respawn_delay=5
+respawn_max=0
+output_log="/var/log/xray-service.log"
+error_log="/var/log/xray-service.log"
 pidfile="/run/xray.pid"
 depend() { need net; }
 EOF
     chmod 0755 /etc/init.d/xray
-    rc-update add xray default >/dev/null 2>&1 || true
+    rc-update add xray default || die "Could not enable Xray at boot."
     rc-service xray restart || die "Could not start Xray. Check: /var/log/messages"
 fi
 
@@ -258,12 +280,16 @@ EOF
 description="Cloudflare Tunnel"
 command="/etc/xray/cloudflared"
 command_args="tunnel --no-autoupdate --retries 5 --grace-period 1s --protocol ${argo_protocol} --ha-connections ${connections} run --token ${argo_token}"
-command_background="yes"
+supervisor="supervise-daemon"
+respawn_delay=5
+respawn_max=0
+output_log="/var/log/cloudflared.log"
+error_log="/var/log/cloudflared.log"
 pidfile="/run/cloudflared.pid"
-depend() { need net; }
+depend() { need net; after xray; }
 EOF
         chmod 0755 /etc/init.d/cloudflared
-        rc-update add cloudflared default >/dev/null 2>&1 || true
+        rc-update add cloudflared default || die "Could not enable cloudflared at boot."
         rc-service cloudflared restart || die "Could not start cloudflared. Check: /var/log/messages"
     fi
 fi
@@ -302,4 +328,4 @@ printf '%s\n' "$base64_str"
 if [[ "$enable_argo" == true ]]; then
     yellow "Cloudflare Zero Trust Public Hostname must route ${argo_domain} to http://127.0.0.1:${argo_port} (HTTP, not HTTPS). Verify the tunnel token and DNS route if the hostname is still unreachable."
 fi
-printf '\nUninstall: bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/uninstall.sh)\n'
+yellow "Node links contain credentials. Keep /etc/xray/url.txt private."
