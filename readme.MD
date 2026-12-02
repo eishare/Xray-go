@@ -66,7 +66,7 @@ apk update && apk add curl bash
 
 ## ⚙️ 快速安装
 
-> 📖 **请优先使用快速一键部署：** [https://eishare.github.io/Xray-go/](https://eishare.github.io/Xray-go/)
+👉 📖 **请优先使用快速一键部署：** <a href="https://eishare.github.io/Xray-go/" target="_blank" rel="noopener noreferrer">https://eishare.github.io/Xray-go/</a>
 
 或以 `root` 权限运行以下指令 **（如需设置变量，建议先复制到记事本中再修改）**：
 
