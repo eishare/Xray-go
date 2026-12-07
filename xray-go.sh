@@ -809,7 +809,7 @@ cfport="443"
 
 # 1. NaiveProxy 输出
 if [ "$enable_naive" = true ]; then
-    green "[sing-box] NaiveProxy 节点 (支持 v2rayN / Hiddify)："
+    green "[sing-box] NaiveProxy 节点 (支持 Hiddify / Karing)："
     [ "$ENABLE_NAIVE_H2" = true ] && echo -e "\e[1;33mnaive+https://${naive_uuid}:${naive_uuid}@${NAIVE_DOMAIN}:${naive_h2_port}?security=tls&sni=${NAIVE_DOMAIN}#${isp}%20Naive-H2%20${ESS}\e[0m"
     [ "$ENABLE_NAIVE_H3" = true ] && echo -e "\e[1;33mnaive+quic://${naive_uuid}:${naive_uuid}@${NAIVE_DOMAIN}:${naive_h3_port}?congestion_control=bbr&security=tls&sni=${NAIVE_DOMAIN}#${isp}%20Naive-H3%20${ESS}\e[0m"
     echo "------------------------------------------------------------------------------------------"
