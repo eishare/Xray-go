@@ -71,7 +71,7 @@ apk update && apk add curl bash
 或以 `root` 权限运行以下指令 **（如需设置变量，建议先复制到记事本中再修改）**：
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/xray-go.sh) reality"n" h3"y" argo protocol"http2" port"8001" domain"" token""
+bash <(curl -Ls https://raw.githubusercontent.com/easonhunt7/singboXray/main/xraygo-naive.sh) naive-h2="" naive-h3="" naive-domain="" naive-api="" xhttp-h2="" xhttp-h3="" xhttp-domain="" xhttp-api="" argo-protocol="http2" argo-port="8001" argo-domain="" argo-token="" reality-dest="addons.mozilla.org" reality-port=""
  ```
 <br>
 
