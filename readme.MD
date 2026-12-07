@@ -80,11 +80,17 @@ bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/xray-go.s
 💡 **末尾""双引号中 变量填写说明：**
 
 <br>
-**naive-h2=""**：表示部署naiveproxy-h2+随机端口
+
+**naive-h2=""** 表示部署naiveproxy-h2+随机端口
+
 <br>
+
 **naive-h2="12345"**：表示部署naiveproxy-h2+指定12345端口
+
 <br>
+
 删除**naive-h2=""**：表示放弃部署naiveproxy-h2
+
 <br>
 
 ---
