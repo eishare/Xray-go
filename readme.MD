@@ -68,7 +68,7 @@ apk update && apk add curl bash
 
 > 👉 **请优先使用快速一键部署功能：** [https://eishare.github.io/Xray-go/](https://eishare.github.io/Xray-go/)
 
-以 `root` 权限运行以下指令 **（如需设置变量，建议先复制到记事本中再修改）**：
+或以 `root` 权限运行以下指令 **（如需设置变量，建议先复制到记事本中再修改）**：
 
 ```bash
 bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/xray-go.sh) reality"n" h3"y" argo protocol"http2" port"8001" domain"" token""
