@@ -77,11 +77,11 @@ bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/xray-go.s
  ```
 <br>
 
-💡 **末尾""双引号中 变量填写说明：**
+💡 **末尾""双引号中 变量填写说明举例：**
 
 <br>
 
-**naive-h2=""** 表示部署naiveproxy-h2+随机端口
+**naive-h2=""**：双引号中留空，表示部署naiveproxy-h2+随机端口
 
 <br>
 
@@ -89,7 +89,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/xray-go.s
 
 <br>
 
-删除**naive-h2=""**：表示放弃部署naiveproxy-h2
+删除变量 **naive-h2=""**：表示放弃部署naiveproxy-h2
 
 <br>
 
