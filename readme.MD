@@ -81,22 +81,9 @@ bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/xray-go.s
 
 <br>
 
-**reality"n"** = 放弃部署 reality 协议
-<br>
-
-**h3"y"** = 部署 XHTTP H3 直连协议+随机端口； **h3"12345"** = XHTTP H3 部署在12345端口； **h3"n"** = 放弃部署 XHTTP H3 协议
-<br>
-
-**argo protocol"http2"** = 默认部署http2隧道+4条连接；可改成quic，默认1条连接 **（http2 还是 quic ？建议在实测后，择优选择）**
-<br>
-
-**port"8001"** = 8001 与Cloudflare Tunnel 服务URL末尾端口一致
-<br>
-
-**domain""** = Cloudflare Tunnel 路由设置的完整主机名
-<br>
-
-**token ""** = 固定隧道 Token
+**naive-h2=""**：表示部署naiveproxy-h2+随机端口
+**naive-h2="12345"**：表示部署naiveproxy-h2+指定12345端口
+删除**naive-h2=""**：表示放弃部署naiveproxy-h2
 <br>
 
 ---
