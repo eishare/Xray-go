@@ -70,7 +70,7 @@ apk update && apk add curl bash
 
 > 👉 **请优先使用快速一键部署功能：** [https://eishare.github.io/Xray-go/](https://eishare.github.io/Xray-go/)
 >
-> 基于 GitHub Pages 托管的纯静态页面，所有配置均在浏览器本地生成，不上传、不存储、不记录任何输入数据；页面源码（`index.html`）已开源。
+> **基于 GitHub Pages 托管的纯静态页面，所有配置均在浏览器本地生成，不上传、不存储、不记录任何输入数据；页面源码（`index.html`）已开源。**
 
 或以 `root` 权限运行以下指令 **（建议先复制到记事本，再设置变量）**：
 
