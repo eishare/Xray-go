@@ -69,8 +69,10 @@ apk update && apk add curl bash
 ## ⚙️ 快速安装
 
 > 👉 **请优先使用快速一键部署功能：** [https://eishare.github.io/Xray-go/](https://eishare.github.io/Xray-go/)
+>
+> 基于 GitHub Pages 托管的纯静态页面，所有配置均在浏览器本地生成，不上传、不存储、不记录任何输入数据；页面源码（`index.html`）已开源。
 
-或以 `root` 权限运行以下指令 **（如需设置变量，建议先复制到记事本中再修改）**：
+或以 `root` 权限运行以下指令 **（建议先复制到记事本，再设置变量）**：
 
 ```bash
 bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/xray-go.sh) naive-h2="" naive-h3="" naive-domain="" naive-api="" xhttp-h2="" xhttp-h3="" xhttp-domain="" xhttp-api="" argo-protocol="http2" argo-port="8001" argo-domain="" argo-token="" reality-dest="addons.mozilla.org" reality-port=""
