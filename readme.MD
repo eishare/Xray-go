@@ -101,6 +101,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/xray-go.s
 ```bash
 bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/info.sh) 
  ```
+**因部署环节不记录变量，需手动在Host、SNI两处补上argo domain**
 <br>
 
  ## 🗑️ 一键卸载
