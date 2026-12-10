@@ -96,6 +96,12 @@ bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/xray-go.s
 <br>
 
 ---
+🔍 一键查看已部署的节点链接
+
+```bash
+bash <(curl -Ls https://raw.githubusercontent.com/eishare/Xray-go/main/info.sh) 
+ ```
+<br>
 
  ## 🗑️ 一键卸载
 
