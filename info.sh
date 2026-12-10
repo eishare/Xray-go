@@ -88,7 +88,7 @@ if [ -f "$XRAY_CONF" ]; then
     argo_path=$(jq -r ".inbounds[] | select(.tag==\"xhttp-argo\") | .streamSettings.xhttpSettings.path // empty" "$XRAY_CONF")
     if [ -n "$argo_path" ]; then
         argo_domain=$(cat "$ARGO_DOMAIN_FILE" 2>/dev/null | tr -d "[:space:]")
-        green "[Xray-core] xHTTP Argo 固定隧道节点 (支持 v2rayN / Hiddify / Karing / NekoBox)："
+        green "[Xray-core] xHTTP Argo 固定隧道节点，需手动在Host、SNI两处补上Argo域名 (支持 v2rayN / Hiddify / Karing / NekoBox)："
         if [ -n "$argo_domain" ]; then
             yellow "vless://${uuid}@www.visa.com.hk:443?encryption=none&security=tls&alpn=h2&sni=${argo_domain}&fp=chrome&type=xhttp&mode=auto&host=${argo_domain}&path=${argo_path}#${isp}%20Argo-H2%20${ESS}"
             yellow "vless://${uuid}@www.teamviewer.com:443?encryption=none&security=tls&alpn=h3&sni=${argo_domain}&fp=chrome&type=xhttp&mode=auto&host=${argo_domain}&path=${argo_path}#${isp}%20Argo-H3%20${ESS}"
